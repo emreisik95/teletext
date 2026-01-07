@@ -24,6 +24,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="tr">
+      <head>
+        <script
+          defer
+          data-domain="teletext.emre.zip"
+          src="https://analytics.scrumly.tools/js/script.hash.outbound-links.js"
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.plausible = window.plausible || function() { (window.plausible.q = window.plausible.q || []).push(arguments) }`,
+          }}
+        />
+      </head>
       <body className={pixelFont.variable}>{children}</body>
     </html>
   );
