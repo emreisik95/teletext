@@ -1,42 +1,428 @@
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  /* Classic teletext palette */
+  --tt-black: #000000;
+  --tt-red: #ff0000;
+  --tt-green: #00ff00;
+  --tt-yellow: #ffff00;
+  --tt-blue: #0000ff;
+  --tt-magenta: #ff00ff;
+  --tt-cyan: #00ffff;
+  --tt-white: #ffffff;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
-
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* TRT-specific colors */
+  --trt-red: #cc0000;
+  --screen-bg: #000000;
 }
 
 * {
   box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+/* Full-screen teletext container */
+.teletext-container {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  position: relative;
+}
+
+.teletext-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--screen-bg);
+  position: relative;
+  overflow: hidden;
+  font-family: var(--font-teletext), monospace;
+}
+
+/* Full-screen grid - fixed character sizing */
+.teletext-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(40, 2.5vw);
+  grid-template-rows: repeat(25, 3.6vh);
+  justify-content: center;
+  align-content: center;
+  line-height: 1;
+  gap: 0;
+}
+
+.teletext-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(10px, 2vw, 24px);
+  font-weight: 400;
+  -webkit-text-stroke: 2px currentColor;
+  letter-spacing: -0.02em;
+  user-select: none;
+  line-height: 1;
   padding: 0;
   margin: 0;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+.teletext-cell.clickable {
+  cursor: pointer;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
+.teletext-cell.clickable:hover {
+  filter: brightness(1.3);
+}
+
+/* Color classes */
+.fg-black { color: var(--tt-black); }
+.fg-red { color: var(--tt-red); }
+.fg-green { color: var(--tt-green); }
+.fg-yellow { color: var(--tt-yellow); }
+.fg-blue { color: var(--tt-blue); }
+.fg-magenta { color: var(--tt-magenta); }
+.fg-cyan { color: var(--tt-cyan); }
+.fg-white { color: var(--tt-white); }
+
+.bg-black { background-color: var(--tt-black); }
+.bg-red { background-color: var(--tt-red); }
+.bg-green { background-color: var(--tt-green); }
+.bg-yellow { background-color: var(--tt-yellow); }
+.bg-blue { background-color: var(--tt-blue); }
+.bg-magenta { background-color: var(--tt-magenta); }
+.bg-cyan { background-color: var(--tt-cyan); }
+.bg-white { background-color: var(--tt-white); }
+
+/* Flashing animation */
+.flash {
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+/* CRT Effects */
+.crt-full::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 0%,
+    transparent 60%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
+  pointer-events: none;
+  z-index: 10;
+}
+
+.crt-full::after,
+.crt-scanlines::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.15),
+    rgba(0, 0, 0, 0.15) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  pointer-events: none;
+  z-index: 11;
+}
+
+/* FastText footer buttons - fixed at bottom */
+.fasttext-footer {
+  display: flex;
+  height: 5vh;
+  min-height: 36px;
+  max-height: 50px;
+  flex-shrink: 0;
+}
+
+.fasttext-button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-teletext), monospace;
+  font-size: clamp(10px, 1.2vw, 16px);
+  font-weight: 400;
+  cursor: pointer;
+  border: none;
+  transition: filter 0.1s;
+  text-shadow: none;
+}
+
+.fasttext-button:hover {
+  filter: brightness(1.2);
+}
+
+.fasttext-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.fasttext-button.red { background: var(--tt-red); color: var(--tt-white); }
+.fasttext-button.green { background: var(--tt-green); color: var(--tt-black); }
+.fasttext-button.yellow { background: var(--tt-yellow); color: var(--tt-black); }
+.fasttext-button.cyan { background: var(--tt-cyan); color: var(--tt-black); }
+
+/* Page input overlay */
+.page-input-display {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: rgba(0, 0, 0, 0.95);
+  padding: 12px 20px;
+  border: 3px solid var(--tt-yellow);
+  font-size: clamp(16px, 2vw, 24px);
+  color: var(--tt-yellow);
+  font-family: var(--font-teletext), monospace;
+  z-index: 20;
+}
+
+/* Settings panel - overlay at top left */
+.settings-panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  z-index: 20;
+  opacity: 0.4;
+  transition: opacity 0.3s;
+}
+
+.settings-panel:hover {
+  opacity: 1;
+}
+
+.settings-button {
+  background: rgba(0, 0, 0, 0.9);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  color: #fff;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-size: 10px;
+  font-family: var(--font-teletext), monospace;
+  transition: background 0.2s;
+}
+
+.settings-button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Loading indicator */
+.loading-indicator {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--tt-yellow);
+  font-size: clamp(14px, 2vw, 24px);
+  font-family: var(--font-teletext), monospace;
+  z-index: 100;
+  animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Melody playing indicator */
+.melody-indicator {
+  position: absolute;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.95);
+  border: 3px solid var(--tt-green);
+  padding: 12px 28px;
+  color: var(--tt-green);
+  font-size: clamp(12px, 1.5vw, 18px);
+  font-family: var(--font-teletext), monospace;
+  z-index: 20;
+  animation: pulse 0.5s infinite;
+}
+
+/* Searching indicator */
+.searching-indicator {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0, 0, 0, 0.95);
+  border: 3px solid var(--tt-cyan);
+  padding: 16px 32px;
+  color: var(--tt-cyan);
+  font-size: clamp(14px, 2vw, 24px);
+  font-family: var(--font-teletext), monospace;
+  z-index: 100;
+  animation: pulse 0.3s infinite;
+}
+
+/* Mobile Remote Control */
+@media (max-width: 768px) {
+  .teletext-container {
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .teletext-screen {
+    aspect-ratio: 4 / 3;
+    flex: none;
+    width: 100%;
+    height: auto;
+    max-height: 55vh;
+    min-height: 45vh;
+  }
+
+  .teletext-grid {
+    grid-template-columns: repeat(40, 2.5vw);
+    grid-template-rows: repeat(25, 1fr);
+    height: 100%;
+  }
+
+  .teletext-cell {
+    font-size: clamp(6px, 2vw, 14px);
+    -webkit-text-stroke: 0.5px currentColor;
+  }
+
+  .fasttext-footer {
+    display: none;
+  }
+
+  .remote-control {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    background: #1a1a1a;
+    padding: 6px;
+    gap: 4px;
+    max-height: 45vh;
+    overflow: hidden;
+  }
+
+  .remote-fasttext {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .remote-fasttext button {
+    padding: 6px 2px;
+    border: none;
+    border-radius: 4px;
+    font-family: var(--font-teletext), monospace;
+    font-size: clamp(6px, 1.8vw, 10px);
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.1s, filter 0.1s;
+  }
+
+  .remote-fasttext button:active {
+    transform: scale(0.95);
+    filter: brightness(0.8);
+  }
+
+  .remote-fasttext button.red {
+    background: var(--tt-red);
+    color: white;
+  }
+
+  .remote-fasttext button.green {
+    background: var(--tt-green);
+    color: black;
+  }
+
+  .remote-fasttext button.yellow {
+    background: var(--tt-yellow);
+    color: black;
+  }
+
+  .remote-fasttext button.cyan {
+    background: var(--tt-cyan);
+    color: black;
+  }
+
+  .remote-keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 3px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .remote-keypad button {
+    background: #333;
+    border: 1px solid #555;
+    border-radius: 6px;
+    color: white;
+    font-family: var(--font-teletext), monospace;
+    font-size: clamp(14px, 5vw, 24px);
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.1s;
+  }
+
+  .remote-keypad button:active {
+    transform: scale(0.95);
+    background: #555;
+  }
+
+  .remote-keypad button.zero {
+    grid-column: 2;
+  }
+
+  .settings-panel {
+    top: 4px;
+    left: 4px;
+  }
+
+  .settings-button {
+    padding: 4px 8px;
+    font-size: 8px;
+  }
+
+  .page-input-display {
+    top: 4px;
+    right: 4px;
+    padding: 4px 8px;
+    font-size: clamp(10px, 2.5vw, 14px);
+    border-width: 2px;
+  }
+
+  .loading-indicator,
+  .melody-indicator {
+    font-size: clamp(10px, 2.5vw, 16px);
+    padding: 8px 16px;
+  }
+}
+
+/* Desktop: hide remote control */
+@media (min-width: 769px) {
+  .remote-control {
+    display: none;
   }
 }
