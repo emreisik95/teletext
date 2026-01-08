@@ -1,6 +1,7 @@
 import { TeletextPage } from "@/types/teletext";
-import { createEmptyGrid, setRow, centerText, padRight, padLeft } from "@/lib/teletext/renderer";
+import { createEmptyGrid, setRow, centerText, padRight, wrapText } from "@/lib/teletext/renderer";
 import { BLOCK } from "@/lib/teletext/graphics";
+import { getTeletextNews, type TeletextNewsItem } from "@/lib/rss";
 
 interface Team {
   name: string;
@@ -120,37 +121,62 @@ export async function generateSportsPage(pageNum: number): Promise<TeletextPage>
   }
 
   if (pageNum === 312) {
-    // Live Scores
+    // Live Scores & Sports News
     setRow(grid, 3, BLOCK.HORIZONTAL.repeat(40), "red", "black");
-    setRow(grid, 4, centerText("CANLI SKORLAR"), "yellow", "black");
+    setRow(grid, 4, centerText("SPOR HABERLERİ"), "yellow", "black");
+
+    // Fetch real sports news
+    let sportsNews: TeletextNewsItem[];
+    try {
+      sportsNews = await getTeletextNews('spor');
+      if (!sportsNews || sportsNews.length === 0) {
+        sportsNews = [];
+      }
+    } catch (error) {
+      console.error('Error fetching sports news:', error);
+      sportsNews = [];
+    }
 
     let currentRow = 6;
 
-    if (LIVE_MATCHES.length > 0) {
-      setRow(grid, currentRow, " DEVAM EDEN MAÇLAR", "red", "black");
+    // Show RSS sports news
+    if (sportsNews.length > 0) {
+      setRow(grid, currentRow, " SON SPOR HABERLERİ", "cyan", "black");
       currentRow += 2;
 
-      for (const match of LIVE_MATCHES) {
-        const scoreLine = `${padRight(match.home, 12)} ${match.homeScore} - ${match.awayScore} ${match.away}`;
-        setRow(grid, currentRow, ` ${scoreLine}`, "yellow", "black");
-        grid[currentRow][0].flash = true; // Flash indicator for live
-        currentRow += 2;
+      for (let i = 0; i < Math.min(sportsNews.length, 4) && currentRow < 18; i++) {
+        const news = sportsNews[i];
+        setRow(grid, currentRow, `${BLOCK.FULL} ${news.title.slice(0, 37)}`, "yellow", "black");
+        currentRow++;
+
+        // Short description
+        const descLines = wrapText(news.description, 38).slice(0, 1);
+        for (const line of descLines) {
+          if (currentRow >= 18) break;
+          setRow(grid, currentRow, `  ${line}`, "white", "black");
+          currentRow++;
+        }
+        currentRow++;
       }
     }
 
-    setRow(grid, currentRow, " YAKIN MAÇLAR", "green", "black");
-    currentRow += 2;
+    // Static upcoming matches section
+    if (currentRow < 20) {
+      setRow(grid, currentRow, " YAKIN MAÇLAR", "green", "black");
+      currentRow += 2;
 
-    for (const match of UPCOMING_MATCHES) {
-      const matchLine = `${padRight(match.home, 12)} vs ${match.away}`;
-      setRow(grid, currentRow, ` ${matchLine}`, "white", "black");
-      setRow(grid, currentRow, match.time || "", "cyan", "black", 34);
-      currentRow++;
+      for (const match of UPCOMING_MATCHES) {
+        if (currentRow >= 23) break;
+        const matchLine = `${padRight(match.home, 12)} vs ${match.away}`;
+        setRow(grid, currentRow, ` ${matchLine}`, "white", "black");
+        setRow(grid, currentRow, match.time || "", "cyan", "black", 34);
+        currentRow++;
+      }
     }
 
     return {
       number: 312,
-      title: "CANLI SKORLAR",
+      title: "SPOR HABERLERİ",
       rows: grid,
       fastText: { red: 300, green: 310, yellow: 350, cyan: 100 },
     };

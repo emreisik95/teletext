@@ -1,90 +1,50 @@
 import { TeletextPage } from "@/types/teletext";
 import { createEmptyGrid, setRow, wrapText, centerText } from "@/lib/teletext/renderer";
 import { BLOCK } from "@/lib/teletext/graphics";
+import { getTeletextNews, type TeletextNewsItem } from "@/lib/rss";
 
-interface NewsItem {
-  title: string;
-  description: string;
-  source: string;
-}
-
-// Simulated news data
-const NEWS_DATA: Record<number, { title: string; items: NewsItem[] }> = {
+// Fallback mock data when RSS feeds are unavailable
+const FALLBACK_NEWS: Record<number, { title: string; items: TeletextNewsItem[] }> = {
   101: {
     title: "GUNCEL HABERLER",
     items: [
-      {
-        title: "Teknoloji devleri yapay zeka yatirimlarini artiriyor",
-        description: "Dunya genelinde yapay zeka alaninda yatirimlar hiz kesmeden devam ediyor.",
-        source: "BBC"
-      },
-      {
-        title: "Ekonomide buyume rakamlari aciklandi",
-        description: "Merkez Bankasi yeni ekonomik gostergeleri paylasti.",
-        source: "Reuters"
-      },
-      {
-        title: "Iklim degisikligi zirvesi basliyor",
-        description: "Dunya liderleri cevre konularini gorusmek uzere bir araya geliyor.",
-        source: "BBC"
-      }
+      { title: "Haberler yükleniyor...", description: "RSS beslemeleri alınıyor.", source: "Sistem" }
     ]
   },
   102: {
     title: "TURKIYE HABERLERI",
     items: [
-      {
-        title: "Meclis'te yeni donem basladi",
-        description: "Yeni yasama yilinin ilk oturumu gerceklestirildi.",
-        source: "AA"
-      },
-      {
-        title: "Ihracat rakamlari aciklandi",
-        description: "Dis ticaret dengesi olumlu seyrediyor.",
-        source: "Reuters"
-      }
+      { title: "Haberler yükleniyor...", description: "RSS beslemeleri alınıyor.", source: "Sistem" }
     ]
   },
   110: {
     title: "DUNYA HABERLERI",
     items: [
-      {
-        title: "ABD secimlerinde son durum",
-        description: "Amerika'da secim hazirliklari tum hiziyla devam ediyor.",
-        source: "BBC"
-      },
-      {
-        title: "Avrupa Birligi yeni kararlar aldi",
-        description: "AB zirvesinde onemli ekonomik ve politik kararlar alindi.",
-        source: "Reuters"
-      },
-      {
-        title: "Asya'da deprem meydana geldi",
-        description: "Pasifik bolgesinde siddetli deprem yasandi.",
-        source: "BBC"
-      }
+      { title: "Haberler yükleniyor...", description: "RSS beslemeleri alınıyor.", source: "Sistem" }
     ]
   },
   120: {
     title: "EKONOMI",
     items: [
-      {
-        title: "Borsa rekor kirdi",
-        description: "Hisse senetleri tarihi zirveye ulasti.",
-        source: "Reuters"
-      },
-      {
-        title: "Dolar ve Euro'da son durum",
-        description: "Doviz piyasalarinda hareketlilik suruyor.",
-        source: "BBC"
-      },
-      {
-        title: "Altin fiyatlari yukseliste",
-        description: "Degerli metallerde yukari yonlu hareket goruluyor.",
-        source: "Reuters"
-      }
+      { title: "Haberler yükleniyor...", description: "RSS beslemeleri alınıyor.", source: "Sistem" }
     ]
   }
+};
+
+// Page to category mapping
+const PAGE_CATEGORIES: Record<number, string> = {
+  101: 'guncel',
+  102: 'turkiye',
+  110: 'dunya',
+  120: 'ekonomi',
+};
+
+// Page titles
+const PAGE_TITLES: Record<number, string> = {
+  101: 'GÜNCEL HABERLER',
+  102: 'TÜRKİYE HABERLERİ',
+  110: 'DÜNYA HABERLERİ',
+  120: 'EKONOMİ',
 };
 
 // Weather data for page 180
@@ -133,14 +93,32 @@ export async function generateNewsPage(pageNum: number): Promise<TeletextPage> {
     };
   }
 
-  const newsData = NEWS_DATA[pageNum] || NEWS_DATA[101];
+  // Fetch news from RSS feeds
+  const category = PAGE_CATEGORIES[pageNum] || 'guncel';
+  let newsItems: TeletextNewsItem[];
+
+  try {
+    newsItems = await getTeletextNews(category as 'guncel' | 'turkiye' | 'dunya' | 'ekonomi' | 'spor' | 'egitim' | 'teknoloji' | 'yasam');
+
+    // Use fallback if no items returned
+    if (!newsItems || newsItems.length === 0) {
+      const fallback = FALLBACK_NEWS[pageNum] || FALLBACK_NEWS[101];
+      newsItems = fallback.items;
+    }
+  } catch (error) {
+    console.error('Error fetching news:', error);
+    const fallback = FALLBACK_NEWS[pageNum] || FALLBACK_NEWS[101];
+    newsItems = fallback.items;
+  }
+
+  const title = PAGE_TITLES[pageNum] || 'GÜNCEL HABERLER';
 
   setRow(grid, 3, BLOCK.HORIZONTAL.repeat(40), "cyan", "black");
 
   let currentRow = 5;
 
-  for (let i = 0; i < newsData.items.length && currentRow < 22; i++) {
-    const item = newsData.items[i];
+  for (let i = 0; i < newsItems.length && currentRow < 22; i++) {
+    const item = newsItems[i];
 
     // News title
     setRow(grid, currentRow, `${BLOCK.FULL} ${item.title.slice(0, 37)}`, "yellow", "black");
@@ -166,7 +144,7 @@ export async function generateNewsPage(pageNum: number): Promise<TeletextPage> {
 
   return {
     number: pageNum,
-    title: newsData.title,
+    title: title,
     rows: grid,
     fastText: {
       red: 100,
