@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Demo](docs/demo.webp)
+![Ana Sayfa](docs/screenshots/main.png)
 
 **Nostaljik teletext formatında modern haber, eğitim ve eğlence platformu**
 
