@@ -1,3 +1,4 @@
+/** The eight colours of a Level 1 teletext decoder. */
 export type TeletextColor =
   | "black"
   | "red"
@@ -8,39 +9,53 @@ export type TeletextColor =
   | "cyan"
   | "white";
 
-export interface TeletextCell {
-  char: string;
+export const GRID_COLS = 40;
+export const GRID_ROWS = 25;
+
+/** A run of characters that share the same attributes. */
+export interface Span {
+  col: number;
+  text: string;
   fg: TeletextColor;
   bg: TeletextColor;
-  doubleHeight?: boolean;
+  double?: boolean;
   flash?: boolean;
-  link?: number;
 }
 
-export interface FastTextLinks {
-  red: number | null;
-  green: number | null;
-  yellow: number | null;
-  cyan: number | null;
+export interface PageLink {
+  row: number;
+  col: number;
+  width: number;
+  height: number;
+  page: number;
+  label: string;
 }
 
+export interface Subpage {
+  rows: { row: number; spans: Span[] }[];
+  links: PageLink[];
+}
+
+export type FastTextColor = "red" | "green" | "yellow" | "cyan";
+
+export const FASTTEXT_COLORS: readonly FastTextColor[] = ["red", "green", "yellow", "cyan"];
+
+export interface FastTextLink {
+  label: string;
+  page: number;
+}
+
+/** Plain data, so a page can be rendered on the server and sent as JSON. */
 export interface TeletextPage {
   number: number;
   title: string;
-  rows: TeletextCell[][];
-  fastText: FastTextLinks;
-  subPages?: number;
-  currentSubPage?: number;
+  subpages: Subpage[];
+  /** Red, green, yellow and cyan prompts, in that order. */
+  fastText: FastTextLink[];
+  /** Present on melody pages; a link to the page itself plays it. */
+  melody?: { notes: string; tempo: number };
 }
 
-export type CRTEffectMode = "full" | "scanlines" | "none";
+export const CRT_MODES = ["full", "scanlines", "none"] as const;
 
-export interface TeletextState {
-  currentPage: number;
-  inputBuffer: string;
-  crtEffect: CRTEffectMode;
-  isLoading: boolean;
-}
-
-export const GRID_COLS = 40;
-export const GRID_ROWS = 25;
+export type CRTEffectMode = (typeof CRT_MODES)[number];

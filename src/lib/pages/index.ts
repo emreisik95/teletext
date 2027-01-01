@@ -1,73 +1,98 @@
-import { TeletextPage, GRID_COLS, GRID_ROWS } from "@/types/teletext";
-import { createEmptyGrid, setRow, formatDate, formatTime, centerText } from "@/lib/teletext/renderer";
-import { generateIndexPage } from "./p100-index";
-import { generateNewsPage } from "./p101-news";
-import { generateSportsPage } from "./p300-sports";
-import { generateCulturePage } from "./p360-culture";
-import { generateEducationPage } from "./p400-education";
-import { generateMelodyPage } from "./p700-melodies";
-import { generateNostalgiaPage } from "./p800-nostalgia";
+import { getNews } from "@/lib/data/news";
+import {
+  getEvents,
+  getFormulaOne,
+  getLeagueTable,
+  getMatches,
+  getNbaScores,
+  getNbaTable,
+  latestMatches,
+} from "@/lib/data/sports";
+import { getWeather, TURKISH_CITIES, WORLD_CITIES } from "@/lib/data/weather";
+import { monthKeys } from "@/lib/teletext/time";
+import type { TeletextPage } from "@/types/teletext";
+import { HOME_PAGE, NEWS_SECTIONS } from "./directory";
+import { melodyIndexPage, melodyPage } from "./melodies";
+import { newsArticlePage, newsListPage } from "./news";
+import {
+  fixturesPage,
+  formulaOnePage,
+  leagueTablePage,
+  nbaTablePage,
+  scoresPage,
+  sportsIndexPage,
+  tennisPage,
+} from "./sports";
+import { homePage, staticPage } from "./static";
+import { forecastPage, turkeyWeatherPage, worldWeatherPage } from "./weather";
 
-export async function getPageContent(pageNum: number): Promise<TeletextPage> {
-  // Add header to all pages
-  const addHeader = (page: TeletextPage): TeletextPage => {
-    const grid = page.rows;
-
-    // Row 0: TELEGÜN header bar
-    for (let col = 0; col < GRID_COLS; col++) {
-      grid[0][col] = { char: " ", fg: "white", bg: "red" };
-    }
-    setRow(grid, 0, " TELEGUN", "yellow", "red");
-
-    // Add page number on right
-    const pageStr = `P${pageNum}`;
-    for (let i = 0; i < pageStr.length; i++) {
-      grid[0][GRID_COLS - pageStr.length - 1 + i] = { char: pageStr[i], fg: "white", bg: "red" };
-    }
-
-    // Row 1: Date and time
-    const dateTime = `${formatDate()}  ${formatTime()}`;
-    setRow(grid, 1, dateTime, "yellow", "black");
-
-    // Title row
-    const titleText = centerText(page.title);
-    setRow(grid, 2, titleText, "cyan", "black");
-
-    return { ...page, rows: grid };
-  };
-
-  // Route to appropriate generator
-  if (pageNum === 100) {
-    return addHeader(await generateIndexPage());
-  } else if (pageNum >= 101 && pageNum <= 199) {
-    return addHeader(await generateNewsPage(pageNum));
-  } else if (pageNum >= 300 && pageNum <= 359) {
-    return addHeader(await generateSportsPage(pageNum));
-  } else if (pageNum >= 360 && pageNum <= 399) {
-    return addHeader(await generateCulturePage(pageNum));
-  } else if (pageNum >= 400 && pageNum <= 499) {
-    return addHeader(await generateEducationPage(pageNum));
-  } else if (pageNum >= 700 && pageNum <= 799) {
-    return addHeader(await generateMelodyPage(pageNum));
-  } else if (pageNum >= 800 && pageNum <= 899) {
-    return addHeader(await generateNostalgiaPage(pageNum));
+async function newsPage(number: number): Promise<TeletextPage | null> {
+  for (const section of NEWS_SECTIONS) {
+    const index = number - section.firstArticle;
+    const isArticle = index >= 0 && index < section.articles;
+    if (number !== section.page && !isArticle) continue;
+    const items = await getNews(section.category);
+    return isArticle ? newsArticlePage(section, items, index) : newsListPage(section, items);
   }
-
-  // Page not found
-  return addHeader(generateNotFoundPage(pageNum));
+  return null;
 }
 
-function generateNotFoundPage(pageNum: number): TeletextPage {
-  const grid = createEmptyGrid();
+async function livePage(number: number): Promise<TeletextPage | null> {
+  switch (number) {
+    case 180:
+      return turkeyWeatherPage(await getWeather(TURKISH_CITIES));
+    case 181:
+      return forecastPage(await getWeather(TURKISH_CITIES));
+    case 182:
+      return worldWeatherPage(await getWeather(WORLD_CITIES));
+    case 300:
+      return sportsIndexPage();
+    case 310:
+      return leagueTablePage(310, "SÜPER LİG PUAN DURUMU", "SÜPER LİG", await getLeagueTable("tur.1"));
+    case 311: {
+      const now = new Date();
+      const [, current, next] = monthKeys(now);
+      return fixturesPage(await getMatches("tur.1", [current, next], 900), now);
+    }
+    case 312: {
+      const now = new Date();
+      const months = monthKeys(now).slice(0, 2);
+      const [superLig, premierLeague] = await Promise.all([
+        getMatches("tur.1", months, 60),
+        getMatches("eng.1", months, 60),
+      ]);
+      return scoresPage(312, "CANLI SKORLAR", "SKORLAR", [
+        { heading: "SÜPER LİG", matches: latestMatches(superLig, now, 9) },
+        { heading: "PREMIER LİG", matches: latestMatches(premierLeague, now, 6) },
+      ]);
+    }
+    case 315:
+      return leagueTablePage(315, "PREMIER LİG PUAN DURUMU", "PREMIER", await getLeagueTable("eng.1"));
+    case 330:
+      return nbaTablePage(await getNbaTable());
+    case 331:
+      return scoresPage(331, "NBA SKORLARI", "NBA", [
+        { heading: "GÜNÜN MAÇLARI", matches: await getNbaScores() },
+      ]);
+    case 340: {
+      const [atp, wta] = await Promise.all([getEvents("tennis/atp"), getEvents("tennis/wta")]);
+      return tennisPage(atp, wta);
+    }
+    case 350:
+    case 351: {
+      const [standings, races] = await Promise.all([getFormulaOne(), getEvents("racing/f1")]);
+      const table = number === 350 ? standings?.drivers : standings?.constructors;
+      return formulaOnePage(number, table ?? null, races[0]);
+    }
+    default:
+      return null;
+  }
+}
 
-  setRow(grid, 8, centerText("SAYFA BULUNAMADI"), "red", "black");
-  setRow(grid, 10, centerText(`Sayfa ${pageNum} mevcut değil`), "yellow", "black");
-  setRow(grid, 12, centerText("Ana sayfaya dönmek için 100 tuşlayın"), "cyan", "black");
-
-  return {
-    number: pageNum,
-    title: "HATA",
-    rows: grid,
-    fastText: { red: 100, green: null, yellow: null, cyan: null },
-  };
+/** Builds a page from live data, or returns null when it is not broadcast. */
+export async function getPage(number: number): Promise<TeletextPage | null> {
+  if (number === HOME_PAGE) return homePage((await getNews("gundem"))[0]);
+  if (number === 700) return melodyIndexPage();
+  if (number > 700 && number < 800) return melodyPage(number);
+  return staticPage(number) ?? (await livePage(number)) ?? newsPage(number);
 }
