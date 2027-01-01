@@ -1,12 +1,5 @@
-import type { Metadata } from "next";
-import { Press_Start_2P } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
-
-const pixelFont = Press_Start_2P({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-teletext",
-});
 
 export const metadata: Metadata = {
   title: "TELEGÜN",
@@ -15,6 +8,11 @@ export const metadata: Metadata = {
   icons: {
     icon: "/favicon.svg",
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#000000",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -36,7 +34,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={pixelFont.variable}>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }

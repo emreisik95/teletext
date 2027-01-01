@@ -1,104 +1,72 @@
-import { parseNote } from "./notes";
+import { parseMelody } from "./notation";
 
-interface Note {
-  frequency: number;
-  duration: number;
-}
+/** Silence at the end of each note, so repeated notes stay distinct. */
+const GAP_SECONDS = 0.02;
+const VOLUME = 0.12;
 
-export class TeletextSynthesizer {
-  private audioContext: AudioContext | null = null;
-  private masterGain: GainNode | null = null;
-  private isPlaying = false;
+/** Plays melodies with the square wave of a nineties phone. */
+export class MelodyPlayer {
+  private context: AudioContext | null = null;
+  private stopCurrent: (() => void) | null = null;
 
-  private ensureContext(): AudioContext {
-    if (!this.audioContext) {
-      this.audioContext = new AudioContext();
-      this.masterGain = this.audioContext.createGain();
-      this.masterGain.gain.value = 0.3;
-      this.masterGain.connect(this.audioContext.destination);
-    }
-    return this.audioContext;
-  }
+  /** Resolves when the melody has ended or was stopped. */
+  async play(notes: string, tempo: number): Promise<void> {
+    this.stop();
+    const context = (this.context ??= new AudioContext());
 
-  async playMelody(noteString: string): Promise<void> {
-    if (this.isPlaying) {
-      this.stop();
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    gain.connect(context.destination);
+    const oscillator = context.createOscillator();
+    oscillator.type = "square";
+    oscillator.connect(gain);
+
+    const finished = new Promise<void>((resolve) => {
+      oscillator.onended = () => {
+        gain.disconnect();
+        resolve();
+      };
+    });
+    let started = false;
+    let cancelled = false;
+    const stop = () => {
+      cancelled = true;
+      if (started) oscillator.stop();
+    };
+    this.stopCurrent = stop;
+
+    await context.resume();
+    if (cancelled) {
+      gain.disconnect();
       return;
     }
 
-    const ctx = this.ensureContext();
-    this.isPlaying = true;
-
-    const notes = this.parseNoteString(noteString);
-    let currentTime = ctx.currentTime;
-
-    for (const note of notes) {
-      if (!this.isPlaying) break;
-      this.playNote(note.frequency, note.duration, currentTime);
-      currentTime += note.duration / 1000 + 0.05; // Small gap between notes
+    let time = context.currentTime + 0.05;
+    for (const { frequency, beats } of parseMelody(notes)) {
+      const length = (beats * 60) / tempo;
+      if (frequency !== null) {
+        oscillator.frequency.setValueAtTime(frequency, time);
+        gain.gain.setValueAtTime(VOLUME, time);
+        gain.gain.setValueAtTime(0, time + Math.max(length - GAP_SECONDS, length / 2));
+      }
+      time += length;
     }
+    oscillator.start();
+    oscillator.stop(time);
+    started = true;
 
-    // Wait for melody to finish
-    const totalDuration = notes.reduce((sum, n) => sum + n.duration + 50, 0);
-    await new Promise((resolve) => setTimeout(resolve, totalDuration));
-    this.isPlaying = false;
-  }
-
-  private parseNoteString(noteString: string): Note[] {
-    const noteNames = noteString.split(" ").filter((n) => n.trim());
-    return noteNames.map((name) => ({
-      frequency: parseNote(name),
-      duration: 200, // 200ms per note
-    }));
-  }
-
-  private playNote(frequency: number, duration: number, startTime: number): void {
-    if (!this.audioContext || !this.masterGain) return;
-
-    const oscillator = this.audioContext.createOscillator();
-    const gainNode = this.audioContext.createGain();
-
-    // Square wave for authentic Nokia/teletext sound
-    oscillator.type = "square";
-    oscillator.frequency.value = frequency;
-
-    // Simple envelope
-    const attack = 0.01;
-    const release = 0.05;
-    const durationSec = duration / 1000;
-
-    gainNode.gain.setValueAtTime(0, startTime);
-    gainNode.gain.linearRampToValueAtTime(0.8, startTime + attack);
-    gainNode.gain.setValueAtTime(0.8, startTime + durationSec - release);
-    gainNode.gain.linearRampToValueAtTime(0, startTime + durationSec);
-
-    oscillator.connect(gainNode);
-    gainNode.connect(this.masterGain);
-
-    oscillator.start(startTime);
-    oscillator.stop(startTime + durationSec);
+    await finished;
+    if (this.stopCurrent === stop) this.stopCurrent = null;
   }
 
   stop(): void {
-    this.isPlaying = false;
-    if (this.audioContext) {
-      this.audioContext.close();
-      this.audioContext = null;
-      this.masterGain = null;
-    }
+    this.stopCurrent?.();
+    this.stopCurrent = null;
   }
 
-  getIsPlaying(): boolean {
-    return this.isPlaying;
+  dispose(): void {
+    this.stop();
+    void this.context?.close();
+    this.context = null;
   }
-}
-
-// Singleton instance
-let synthInstance: TeletextSynthesizer | null = null;
-
-export function getSynthesizer(): TeletextSynthesizer {
-  if (!synthInstance) {
-    synthInstance = new TeletextSynthesizer();
-  }
-  return synthInstance;
 }

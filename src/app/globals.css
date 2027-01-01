@@ -1,428 +1,253 @@
-:root {
-  /* Classic teletext palette */
-  --tt-black: #000000;
-  --tt-red: #ff0000;
-  --tt-green: #00ff00;
-  --tt-yellow: #ffff00;
-  --tt-blue: #0000ff;
-  --tt-magenta: #ff00ff;
-  --tt-cyan: #00ffff;
-  --tt-white: #ffffff;
-
-  /* TRT-specific colors */
-  --trt-red: #cc0000;
-  --screen-bg: #000000;
-}
-
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-html, body {
+html,
+body {
   height: 100%;
-  width: 100%;
   overflow: hidden;
   background: #000;
+  color-scheme: dark;
 }
 
-/* Full-screen teletext container */
-.teletext-container {
-  width: 100vw;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: #000;
-  position: relative;
-}
-
-.teletext-screen {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  background: var(--screen-bg);
-  position: relative;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  font-family: var(--font-teletext), monospace;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-/* Full-screen grid - fixed character sizing */
-.teletext-grid {
-  flex: 1;
+/* The television */
+
+.set {
+  height: 100dvh;
   display: grid;
-  grid-template-columns: repeat(40, 2.5vw);
-  grid-template-rows: repeat(25, 3.6vh);
-  justify-content: center;
-  align-content: center;
-  line-height: 1;
-  gap: 0;
+  place-items: center;
 }
 
-.teletext-cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(10px, 2vw, 24px);
-  font-weight: 400;
-  -webkit-text-stroke: 2px currentColor;
-  letter-spacing: -0.02em;
+.screen {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  width: min(100%, calc(100dvh * 4 / 3));
+}
+
+.screen canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Invisible links on top of the page numbers in the picture. */
+.hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: none;
+  color: transparent;
+  font-size: 1px;
+  overflow: hidden;
+  cursor: pointer;
   user-select: none;
-  line-height: 1;
-  padding: 0;
-  margin: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.teletext-cell.clickable {
+.hotspot:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* Buttons on the cabinet, beside the picture on a wide window. */
+
+.cabinet {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  display: grid;
+  gap: 6px;
+}
+
+.cabinet button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid #2c2d30;
+  border-radius: 4px;
+  background: #0d0d0e;
+  color: #85878c;
+  font: 600 10px/1 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: 0.06em;
   cursor: pointer;
 }
 
-.teletext-cell.clickable:hover {
-  filter: brightness(1.3);
+.cabinet button:hover,
+.cabinet button:focus-visible,
+.cabinet button[aria-pressed="true"] {
+  border-color: #6b6d72;
+  color: #f2f2f2;
 }
 
-/* Color classes */
-.fg-black { color: var(--tt-black); }
-.fg-red { color: var(--tt-red); }
-.fg-green { color: var(--tt-green); }
-.fg-yellow { color: var(--tt-yellow); }
-.fg-blue { color: var(--tt-blue); }
-.fg-magenta { color: var(--tt-magenta); }
-.fg-cyan { color: var(--tt-cyan); }
-.fg-white { color: var(--tt-white); }
+/* The remote control */
 
-.bg-black { background-color: var(--tt-black); }
-.bg-red { background-color: var(--tt-red); }
-.bg-green { background-color: var(--tt-green); }
-.bg-yellow { background-color: var(--tt-yellow); }
-.bg-blue { background-color: var(--tt-blue); }
-.bg-magenta { background-color: var(--tt-magenta); }
-.bg-cyan { background-color: var(--tt-cyan); }
-.bg-white { background-color: var(--tt-white); }
-
-/* Flashing animation */
-.flash {
-  animation: blink 1s step-end infinite;
+.remote {
+  display: none;
+  gap: 10px;
+  background: linear-gradient(#26272a, #17181a);
+  font-family: "Helvetica Neue", Arial, sans-serif;
 }
 
-@keyframes blink {
-  50% { opacity: 0; }
+.remote > div {
+  display: grid;
+  gap: 8px;
 }
 
-/* CRT Effects */
-.crt-full::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: radial-gradient(
-    ellipse at center,
-    transparent 0%,
-    transparent 60%,
-    rgba(0, 0, 0, 0.2) 100%
-  );
-  pointer-events: none;
-  z-index: 10;
+.remote-colors,
+.remote-functions {
+  grid-template-columns: repeat(2, 1fr);
 }
 
-.crt-full::after,
-.crt-scanlines::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.15),
-    rgba(0, 0, 0, 0.15) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-  pointer-events: none;
-  z-index: 11;
+.remote-keys {
+  grid-template-columns: repeat(3, 1fr);
 }
 
-/* FastText footer buttons - fixed at bottom */
-.fasttext-footer {
-  display: flex;
-  height: 5vh;
-  min-height: 36px;
-  max-height: 50px;
-  flex-shrink: 0;
-}
-
-.fasttext-button {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-teletext), monospace;
-  font-size: clamp(10px, 1.2vw, 16px);
-  font-weight: 400;
+.remote button {
+  min-width: 0;
+  min-height: clamp(34px, 9dvh, 64px);
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(#4a4c50, #36383b);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 2px 0 #0b0b0c;
+  color: #f2f2f2;
+  font: 600 22px/1 "Helvetica Neue", Arial, sans-serif;
   cursor: pointer;
-  border: none;
-  transition: filter 0.1s;
-  text-shadow: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.fasttext-button:hover {
-  filter: brightness(1.2);
+.remote button:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.6);
 }
 
-.fasttext-button:disabled {
-  opacity: 0.5;
+.remote button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.remote button:disabled {
+  opacity: 0.4;
   cursor: default;
 }
 
-.fasttext-button.red { background: var(--tt-red); color: var(--tt-white); }
-.fasttext-button.green { background: var(--tt-green); color: var(--tt-black); }
-.fasttext-button.yellow { background: var(--tt-yellow); color: var(--tt-black); }
-.fasttext-button.cyan { background: var(--tt-cyan); color: var(--tt-black); }
-
-/* Page input overlay */
-.page-input-display {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  background: rgba(0, 0, 0, 0.95);
-  padding: 12px 20px;
-  border: 3px solid var(--tt-yellow);
-  font-size: clamp(16px, 2vw, 24px);
-  color: var(--tt-yellow);
-  font-family: var(--font-teletext), monospace;
-  z-index: 20;
+.remote .remote-functions button {
+  font-size: 11px;
+  letter-spacing: 0.03em;
 }
 
-/* Settings panel - overlay at top left */
-.settings-panel {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  z-index: 20;
-  opacity: 0.4;
-  transition: opacity 0.3s;
+.remote .remote-functions button[aria-pressed="true"] {
+  background: #d8d8d8;
+  color: #111;
 }
 
-.settings-panel:hover {
-  opacity: 1;
+.remote .remote-colors button {
+  padding-inline: 4px;
+  font-size: 12px;
+  color: #000;
 }
 
-.settings-button {
-  background: rgba(0, 0, 0, 0.9);
-  border: 2px solid rgba(255, 255, 255, 0.4);
+.remote .remote-colors [data-color="red"] {
+  background: #d3222a;
   color: #fff;
-  padding: 8px 14px;
-  cursor: pointer;
-  font-size: 10px;
-  font-family: var(--font-teletext), monospace;
-  transition: background 0.2s;
 }
 
-.settings-button:hover {
-  background: rgba(255, 255, 255, 0.2);
+.remote .remote-colors [data-color="green"] {
+  background: #22b04b;
 }
 
-/* Loading indicator */
-.loading-indicator {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  color: var(--tt-yellow);
-  font-size: clamp(14px, 2vw, 24px);
-  font-family: var(--font-teletext), monospace;
-  z-index: 100;
-  animation: pulse 1s infinite;
+.remote .remote-colors [data-color="yellow"] {
+  background: #f2cf1d;
 }
 
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+.remote .remote-colors [data-color="cyan"] {
+  background: #27b7e0;
 }
 
-/* Melody playing indicator */
-.melody-indicator {
-  position: absolute;
-  bottom: 80px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(0, 0, 0, 0.95);
-  border: 3px solid var(--tt-green);
-  padding: 12px 28px;
-  color: var(--tt-green);
-  font-size: clamp(12px, 1.5vw, 18px);
-  font-family: var(--font-teletext), monospace;
-  z-index: 20;
-  animation: pulse 0.5s infinite;
-}
-
-/* Searching indicator */
-.searching-indicator {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  background: rgba(0, 0, 0, 0.95);
-  border: 3px solid var(--tt-cyan);
-  padding: 16px 32px;
-  color: var(--tt-cyan);
-  font-size: clamp(14px, 2vw, 24px);
-  font-family: var(--font-teletext), monospace;
-  z-index: 100;
-  animation: pulse 0.3s infinite;
-}
-
-/* Mobile Remote Control */
-@media (max-width: 768px) {
-  .teletext-container {
-    flex-direction: column;
-    height: 100vh;
-    overflow: hidden;
+/* Beside the picture, when it is opened. */
+@media (min-aspect-ratio: 4/5) {
+  .set[data-remote="open"] {
+    grid-template-columns: 1fr minmax(190px, 260px);
   }
 
-  .teletext-screen {
-    aspect-ratio: 4 / 3;
-    flex: none;
+  .set[data-remote="open"] .remote {
+    display: grid;
+    align-self: stretch;
     width: 100%;
-    height: auto;
-    max-height: 55vh;
-    min-height: 45vh;
+    align-content: center;
+    padding: 8px max(8px, env(safe-area-inset-right)) 8px 8px;
+  }
+}
+
+/* Phones on their side: there is no keyboard, so the remote is always there. */
+@media (min-aspect-ratio: 4/5) and (max-height: 500px) and (pointer: coarse) {
+  .set {
+    grid-template-columns: 1fr minmax(190px, 25vw);
   }
 
-  .teletext-grid {
-    grid-template-columns: repeat(40, 2.5vw);
-    grid-template-rows: repeat(25, 1fr);
-    height: 100%;
+  .remote {
+    display: grid;
+    align-self: stretch;
+    width: 100%;
+    align-content: center;
+    padding: 8px max(8px, env(safe-area-inset-right)) 8px 8px;
   }
 
-  .teletext-cell {
-    font-size: clamp(6px, 2vw, 14px);
-    -webkit-text-stroke: 0.5px currentColor;
-  }
-
-  .fasttext-footer {
+  .cabinet {
     display: none;
   }
-
-  .remote-control {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    background: #1a1a1a;
-    padding: 6px;
-    gap: 4px;
-    max-height: 45vh;
-    overflow: hidden;
-  }
-
-  .remote-fasttext {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 3px;
-    flex-shrink: 0;
-  }
-
-  .remote-fasttext button {
-    padding: 6px 2px;
-    border: none;
-    border-radius: 4px;
-    font-family: var(--font-teletext), monospace;
-    font-size: clamp(6px, 1.8vw, 10px);
-    font-weight: bold;
-    cursor: pointer;
-    transition: transform 0.1s, filter 0.1s;
-  }
-
-  .remote-fasttext button:active {
-    transform: scale(0.95);
-    filter: brightness(0.8);
-  }
-
-  .remote-fasttext button.red {
-    background: var(--tt-red);
-    color: white;
-  }
-
-  .remote-fasttext button.green {
-    background: var(--tt-green);
-    color: black;
-  }
-
-  .remote-fasttext button.yellow {
-    background: var(--tt-yellow);
-    color: black;
-  }
-
-  .remote-fasttext button.cyan {
-    background: var(--tt-cyan);
-    color: black;
-  }
-
-  .remote-keypad {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(4, 1fr);
-    gap: 3px;
-    flex: 1;
-    min-height: 0;
-  }
-
-  .remote-keypad button {
-    background: #333;
-    border: 1px solid #555;
-    border-radius: 6px;
-    color: white;
-    font-family: var(--font-teletext), monospace;
-    font-size: clamp(14px, 5vw, 24px);
-    font-weight: bold;
-    cursor: pointer;
-    transition: transform 0.1s, background 0.1s;
-  }
-
-  .remote-keypad button:active {
-    transform: scale(0.95);
-    background: #555;
-  }
-
-  .remote-keypad button.zero {
-    grid-column: 2;
-  }
-
-  .settings-panel {
-    top: 4px;
-    left: 4px;
-  }
-
-  .settings-button {
-    padding: 4px 8px;
-    font-size: 8px;
-  }
-
-  .page-input-display {
-    top: 4px;
-    right: 4px;
-    padding: 4px 8px;
-    font-size: clamp(10px, 2.5vw, 14px);
-    border-width: 2px;
-  }
-
-  .loading-indicator,
-  .melody-indicator {
-    font-size: clamp(10px, 2.5vw, 16px);
-    padding: 8px 16px;
-  }
 }
 
-/* Desktop: hide remote control */
-@media (min-width: 769px) {
-  .remote-control {
+/* Upright phones, tablets and windows: the remote lies below the picture. */
+@media (max-aspect-ratio: 4/5) {
+  .set {
+    grid-template-rows: auto 1fr;
+    place-items: stretch;
+  }
+
+  /* Taller than a real tube, so that the characters stay readable. */
+  .screen {
+    aspect-ratio: 1 / 1.06;
+    width: 100%;
+    max-height: 56dvh;
+  }
+
+  .remote {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    justify-self: center;
+    width: min(100%, 560px);
+    padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .remote button {
+    min-height: 44px;
+  }
+
+  .remote-colors,
+  .remote-functions {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .remote-keys {
+    grid-template-rows: repeat(4, minmax(44px, 1fr));
+  }
+
+  .cabinet {
     display: none;
   }
 }
